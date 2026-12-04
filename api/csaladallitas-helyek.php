@@ -5,13 +5,15 @@ header('Content-Type: application/json; charset=utf-8');
 header('X-Robots-Tag: noindex');
 
 // Fizetési linkek: ezt kell átírni, ha új alkalom jön.
+// 'kulso' = a Stripe-on kívül (készpénz, utalás, kézzel) lefoglalt helyek száma.
 const ALKALOM = [
-    'allito' => ['url' => 'https://buy.stripe.com/5kQdR8gKUez5c0y4rS2go04', 'max' => 5],
-    'segito' => ['url' => 'https://buy.stripe.com/4gM3cu0LW8aH9Sq1fG2go05', 'max' => 10],
+    'allito' => ['url' => 'https://buy.stripe.com/5kQdR8gKUez5c0y4rS2go04', 'max' => 5, 'kulso' => 1],
+    'segito' => ['url' => 'https://buy.stripe.com/4gM3cu0LW8aH9Sq1fG2go05', 'max' => 10, 'kulso' => 5],
 ];
 const TTL = 300;
+const VERZIO = 2; // a gyorsítótár-fájl neve ettől függ, így a módosítás azonnal érvényes
 
-$cacheFile = sys_get_temp_dir() . '/lg-csaladallitas-helyek.json';
+$cacheFile = sys_get_temp_dir() . '/lg-csaladallitas-helyek-v' . VERZIO . '.json';
 if (is_file($cacheFile) && time() - filemtime($cacheFile) < TTL) { readfile($cacheFile); exit; }
 
 $cfgPath = dirname(__DIR__, 2) . '/lojangergo-config.php';
@@ -49,7 +51,7 @@ foreach (ALKALOM as $nev => $a) {
         foreach ($r['data'] as $s) if (($s['payment_status'] ?? '') === 'paid') $db++;
         $after = $r['has_more'] ? '&starting_after=' . end($r['data'])['id'] : '';
     } while ($after);
-    $ki[$nev] = ['max' => $a['max'], 'szabad' => max(0, $a['max'] - $db)];
+    $ki[$nev] = ['max' => $a['max'], 'szabad' => max(0, $a['max'] - $db - ($a['kulso'] ?? 0))];
 }
 $json = json_encode($ki);
 @file_put_contents($cacheFile, $json);
